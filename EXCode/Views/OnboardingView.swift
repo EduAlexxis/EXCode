@@ -318,7 +318,7 @@ struct OnboardingView: View {
             panel {
                 extra("arrow.triangle.branch", "GitHub", github.user.map { "Signed in as \($0.login)" } ?? "Clone and create repositories.", opens: .accounts)
                 Divider()
-                extra("sparkles", "AI Agents", "Claude Code, Codex, Grok Build and OpenCode.", opens: .agents)
+                extra("sparkles", "AI Agents", "Claude Code, Codex, Grok Build, OpenCode and Freebuff.", opens: .agents)
                 Divider()
                 extra("paintbrush", "Appearance", "Theme, font and text size.", opens: .appearance)
             }

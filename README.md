@@ -16,7 +16,7 @@ Xcode runs inside that. It works on iOS 16 and later.
 - Build with Xcode, sign with your certificate, install on your device and read the logs
 - Commit, branch and push, sign in to GitHub and create repositories
 - Use a real macOS terminal, from the main screen or inside a project
-- Bring an AI coding agent if you want one: Claude Code, Codex, Grok Build or OpenCode
+- Bring an AI coding agent if you want one: Claude Code, Codex, Grok Build, OpenCode or Freebuff
 
 It has layouts for iPad, iPhone and iPhone Duo. The debugger and Swift package dependencies are the newest parts,
 so expect some rough edges there.

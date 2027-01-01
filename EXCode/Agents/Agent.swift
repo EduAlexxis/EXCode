@@ -61,6 +61,15 @@ struct Agent: Identifiable {
               done
               """#,
               needsJIT: true, takesMoreAccounts: true),
+        Agent(name: "Freebuff", maker: "Codebuff", symbol: "sparkles", command: "freebuff",
+              // No installer script: the release archive holds the program and the wasm file it reads from its folder.
+              install: "v=$(curl -fsSL https://registry.npmjs.org/freebuff/latest | grep -o '\"version\":\"[^\"]*\"' | head -1 | cut -d'\"' -f4) && curl -fsSL \"https://codebuff.com/api/releases/download/$v/freebuff-darwin-arm64.tar.gz\" | tar xzf - -C \"$HOME/.local/bin\" freebuff tree-sitter.wasm && chmod +x \"$HOME/.local/bin/freebuff\"",
+              signIn: "freebuff login",
+              uninstall: "rm -f ~/.local/bin/freebuff ~/.local/bin/tree-sitter.wasm",
+              instructions: ".agents.md",
+              isSignedIn: "[ -s \"$HOME/.config/manicode/credentials.json\" ]",
+              signOut: "rm -f \"$HOME/.config/manicode/credentials.json\"",
+              needsJIT: true),
     ]
 }
 

@@ -41,6 +41,7 @@ struct SettingsEntry: Identifiable {
         .init(title: "Codex", category: .agents, words: "ai agent openai"),
         .init(title: "Grok Build", category: .agents, words: "ai agent xai"),
         .init(title: "OpenCode", category: .agents, words: "ai agent deepseek"),
+        .init(title: "Freebuff", category: .agents, words: "ai agent codebuff free"),
         .init(title: "Build Files", category: .storage, words: "derived data clear space"),
         .init(title: "Debugger Files", category: .storage, words: "symbols space"),
         .init(title: "Previews", category: .storage, words: "space"),
