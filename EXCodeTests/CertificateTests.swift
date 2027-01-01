@@ -1,0 +1,27 @@
+import Security
+import XCTest
+@testable import EXCode
+
+final class CertificateTests: XCTestCase {
+    /// A throwaway self-signed certificate made for this test, in the format OpenSSL 3 writes by default.
+    private let modern = Data(base64Encoded: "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")!
+    private let password = "pässword 1"
+
+    private func status(_ data: Data) -> (OSStatus, hasIdentity: Bool) {
+        var items: CFArray?
+        let status = SecPKCS12Import(data as CFData, [kSecImportExportPassphrase: password] as CFDictionary, &items)
+        let first = (items as? [[String: Any]])?.first
+        return (status, first?[kSecImportItemIdentity as String] != nil)
+    }
+
+    func testNewerFormatIsRewrittenForIOS() throws {
+        // Only printed: which iOS versions read the newer format themselves is what differs.
+        print("SecPKCS12Import of the newer format: \(status(modern).0)")
+        let legacy = try XCTUnwrap(ModernPKCS12.legacy(modern, password: password))
+        let result = status(legacy)
+        XCTAssertEqual(result.0, errSecSuccess)
+        XCTAssertTrue(result.hasIdentity)
+        XCTAssertNil(ModernPKCS12.legacy(legacy, password: password))
+        XCTAssertNil(ModernPKCS12.legacy(modern, password: "wrong"))
+    }
+}

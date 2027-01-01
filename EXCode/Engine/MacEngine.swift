@@ -32,8 +32,16 @@ final class MacEngine {
     /// Throws when the password is wrong or the certificate doesn't fit this app.
     func importCertificate(_ pkcs12: Data, password: String) throws {
         guard let directory = Self.directory else { throw Failure.noAppGroup }
-        let certificate = SigningCertificate(pkcs12: pkcs12, password: password)
-        _ = try certificate.makeSigner(in: directory.appendingPathComponent("Library/Caches"))
+        let caches = directory.appendingPathComponent("Library/Caches")
+        var certificate = SigningCertificate(pkcs12: pkcs12, password: password)
+        do {
+            _ = try certificate.makeSigner(in: caches)
+        } catch {
+            // iOS can't read every .p12 in the newer format, so try once more in the older one.
+            guard let legacy = ModernPKCS12.legacy(pkcs12, password: password) else { throw error }
+            certificate = SigningCertificate(pkcs12: legacy, password: password)
+            _ = try certificate.makeSigner(in: caches)
+        }
         try certificate.save()
         hasCertificate = true
         Task { await start() }
