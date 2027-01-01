@@ -37,7 +37,7 @@ struct GitHubCard: View {
 /// Signing in is done on GitHub: EXCode shows a code to approve there, so it never sees the password.
 struct GitHubSignInDialog: View {
     @Environment(\.closeDialog) private var close
-    @Environment(\.openURL) private var openURL
+    @State private var showsBrowser = false
     @State private var code: GitHub.DeviceCode?
     @State private var copied = false
     @State private var failure: String?
@@ -72,7 +72,7 @@ struct GitHubSignInDialog: View {
                             // Ready to paste on the page it opens.
                             UIPasteboard.general.string = code.user_code
                             copied = true
-                            openURL(code.verification_uri)
+                            showsBrowser = true
                         }
                         .buttonStyle(FlatProminentButtonStyle())
                         HStack(spacing: 8) {
@@ -87,6 +87,12 @@ struct GitHubSignInDialog: View {
             }
             // Closing the pop-up stops the asking.
             .task(id: attempt) { await signIn() }
+            .sheet(isPresented: $showsBrowser) { WithPerceptionTracking {
+                if let code {
+                    SafariView(url: code.verification_uri) { showsBrowser = false }
+                        .ignoresSafeArea()
+                }
+            } }
         }
     }
 
@@ -97,10 +103,21 @@ struct GitHubSignInDialog: View {
         do {
             let new = try await GitHub.shared.deviceCode()
             code = new
+            AppLog.write("GitHub sign-in: waiting for approval")
             try await GitHub.shared.signIn(with: new)
+            AppLog.write("GitHub sign-in: done")
+            if showsBrowser {
+                showsBrowser = false
+                // The browser has to be gone before the pop-up under it can close.
+                try? await Task.sleep(for: .milliseconds(500))
+            }
             close()
         } catch {
-            if !Task.isCancelled { failure = error.localizedDescription }
+            if !Task.isCancelled {
+                AppLog.write("GitHub sign-in failed: \(AppLog.describe(error))")
+                showsBrowser = false
+                failure = error.localizedDescription
+            }
         }
     }
 }

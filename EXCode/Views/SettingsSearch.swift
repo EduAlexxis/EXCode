@@ -47,6 +47,8 @@ struct SettingsEntry: Identifiable {
         .init(title: "Previews", category: .storage, words: "space"),
         .init(title: "Xcode Downloads", category: .storage, words: "cache space"),
         .init(title: "Version", category: .about),
+        .init(title: "Memory", category: .buildAndRun, words: "full standard limit entitlement"),
+        .init(title: "Diagnostic Log", category: .about, words: "logs error bug report"),
         .init(title: "Indent Using", category: .general, words: "tabs spaces"),
         .init(title: "Indent Width", category: .general, words: "tab size"),
         .init(title: "Close Brackets and Quotes", category: .general, words: "pairs braces"),

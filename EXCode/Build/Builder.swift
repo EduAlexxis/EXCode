@@ -153,7 +153,8 @@ final class Builder {
                 if Task.isCancelled || error is CancellationError {
                     finish("Stopped")
                 } else {
-                    append("error: \(error.localizedDescription)")
+                    AppLog.write("Build failed at \(status) \(AppLog.describe(error))")
+                    append("error: \(AppLog.describe(error))")
                     // A failure outside the compiler, such as signing, is a problem too.
                     if !problems.contains(where: \.isError) {
                         problems.append(Problem(isError: true, message: error.localizedDescription))

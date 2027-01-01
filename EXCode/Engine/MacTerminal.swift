@@ -416,8 +416,9 @@ private final class Keys: UITextView {
 struct MacTerminalView: View {
     let terminal: MacTerminal
     private let engine = MacEngine.shared
-    @Environment(\.openURL) private var openURL
     @State private var copied: String?
+    /// The sign-in page open over the terminal.
+    @State private var page: URL?
 
     init(folder: URL) {
         terminal = .of(folder)
@@ -445,7 +446,14 @@ struct MacTerminalView: View {
                                         .frame(maxWidth: .infinity, minHeight: 32)
                                 }
                             }
-                            Button { openURL(link) } label: {
+                            Button {
+                                // Ready to paste on the page, where the button for it can't be reached.
+                                if let code = terminal.oneTimeCode {
+                                    UIPasteboard.general.string = code
+                                    copied = code
+                                }
+                                page = link
+                            } label: {
                                 Label("Open Sign-In Page", systemImage: "safari").frame(maxWidth: .infinity, minHeight: 32)
                             }
                         }
@@ -463,6 +471,13 @@ struct MacTerminalView: View {
                     placeholder.frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
+            .sheet(isPresented: Binding(get: { page != nil }, set: { if !$0 { page = nil } })) { WithPerceptionTracking {
+                if let page {
+                    SafariView(url: page) { self.page = nil }.ignoresSafeArea()
+                }
+            } }
+            // A sign-in that has gone through needs the page no longer.
+            .onUpdate(of: terminal.exitCode) { if terminal.exitCode == 0 { page = nil } }
             .task(id: engine.state) {
                 if engine.state == .stopped { await engine.startIfSetUp() }
                 if engine.state == .running { await terminal.start() }

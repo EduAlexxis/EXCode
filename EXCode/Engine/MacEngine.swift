@@ -18,7 +18,10 @@ final class MacEngine {
     private(set) var isDownloading = false
     private(set) var log: [String] = [] {
         // Kept on disk too, to see afterwards what happened.
-        didSet { try? log.joined(separator: "\n").write(to: Self.logFile, atomically: true, encoding: .utf8) }
+        didSet {
+            try? log.joined(separator: "\n").write(to: Self.logFile, atomically: true, encoding: .utf8)
+            for line in log.dropFirst(oldValue.count) { AppLog.write("macOS: \(line)") }
+        }
     }
     private(set) var hasCertificate = SigningCertificate.load() != nil
     @PerceptionIgnored private(set) var runtime: DarwinRuntime?
@@ -52,7 +55,7 @@ final class MacEngine {
     }
 
     func report(_ error: Error) {
-        log.append("Error: \(error.localizedDescription)")
+        log.append("Error: \(AppLog.describe(error))")
     }
 
     /// Called as soon as the app opens. It needs no certificate, so it's done by the time setting up gets to macOS.

@@ -6,18 +6,29 @@ import SwiftUI
 
 /// The signing certificate and the pairing with this device, what building for it needs.
 struct BuildSettingsView: View {
+    @ScaledMetric private var padSide: CGFloat = 300
+    @ScaledMetric private var phoneSide: CGFloat = 274
+
     var body: some View {
         WithPerceptionTracking {
             GeometryReader { geometry in WithPerceptionTracking {
+                // Three boxes in a row where they fit, and what is below them as wide as the row.
+                let side = UIDevice.current.isActualPad ? padSide : phoneSide
+                let columns: CGFloat = geometry.size.width - 40 >= side * 3 + 32 ? 3 : 2
+                let width = side * columns + 16 * (columns - 1)
                 ScrollView {
                     // Side by side where there's room, otherwise one above the other.
                     VStack(spacing: 16) {
                         ViewThatFits(in: .horizontal) {
-                            HStack(alignment: .top, spacing: 16) { cards }
-                            VStack(spacing: 16) { cards }
+                            HStack(alignment: .top, spacing: 16) { setUpCards; MemoryCard() }
+                            VStack(spacing: 16) {
+                                HStack(alignment: .top, spacing: 16) { setUpCards }
+                                MemoryCard()
+                            }
+                            VStack(spacing: 16) { setUpCards; MemoryCard() }
                         }
-                        ConsoleSettingsCard()
-                        DevicesCard()
+                        ConsoleSettingsCard(width: width)
+                        DevicesCard(width: width)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(20)
@@ -28,7 +39,7 @@ struct BuildSettingsView: View {
         }
     }
 
-    @ViewBuilder private var cards: some View {
+    @ViewBuilder private var setUpCards: some View {
         CertificateCard()
         #if !targetEnvironment(simulator)
         PairingCard()
@@ -90,10 +101,7 @@ struct SettingsCard<Primary: View, Secondary: View>: View {
 
 /// How the console behaves, as wide as the two boxes above it.
 private struct ConsoleSettingsCard: View {
-    // As the two boxes above are.
-    @ScaledMetric private var padSide: CGFloat = 300
-    @ScaledMetric private var phoneSide: CGFloat = 274
-    private var side: CGFloat { UIDevice.current.isActualPad ? padSide : phoneSide }
+    let width: CGFloat
     @AppStorage(ConsoleSettings.showsWhenBuilding) private var showsWhenBuilding = true
     @AppStorage(ConsoleSettings.isVerbose) private var isVerbose = true
     @AppStorage(Builder.opensAfterInstall) private var opensAfterInstall = true
@@ -139,25 +147,50 @@ private struct ConsoleSettingsCard: View {
             }
             .font(UIDevice.current.isActualPad ? .body : .subheadline)
             .padding(UIDevice.current.isActualPad ? 18 : 14)
-            .frame(maxWidth: side * 2 + 16)
+            .frame(maxWidth: width)
             .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 24))
         }
     }
 }
 
 private struct DevicesCard: View {
-    // As wide as the boxes above.
-    @ScaledMetric private var padSide: CGFloat = 300
-    @ScaledMetric private var phoneSide: CGFloat = 274
-    private var side: CGFloat { UIDevice.current.isActualPad ? padSide : phoneSide }
+    let width: CGFloat
 
     var body: some View {
         WithPerceptionTracking {
             DevicesPanel()
                 .font(UIDevice.current.isActualPad ? .body : .subheadline)
                 .padding(UIDevice.current.isActualPad ? 18 : 14)
-                .frame(maxWidth: side * 2 + 16)
+                .frame(maxWidth: width)
                 .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 24))
+        }
+    }
+}
+
+/// How much memory the way EXCode was signed gets it, which decides how large a project can be built.
+private struct MemoryCard: View {
+    @Environment(\.openURL) private var openURL
+    private let isFull = AppEntitlements.hasFullMemory
+
+    var body: some View {
+        WithPerceptionTracking {
+            SettingsCard(
+                symbol: "memorychip",
+                title: "Memory",
+                status: isFull ? "Full" : "Standard",
+                isDone: isFull,
+                description: isFull
+                    ? "EXCode was signed with Apple’s memory permissions, so large projects have room to build."
+                    : "Signed without Apple’s memory permissions. Apps still build, but very large projects can run out."
+            ) {
+                Button { openURL(URL(string: "https://github.com/EduAlexxis/EXCode#memory")!) } label: {
+                    Text("Learn More").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+            } secondary: {
+                EmptyView()
+            }
         }
     }
 }

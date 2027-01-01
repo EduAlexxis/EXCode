@@ -82,24 +82,34 @@ nonisolated enum XcodeAccounts {
         _ command: String, account: String, _ arguments: [String] = [], in runtime: DarwinRuntime
     ) async throws -> Response {
         let user = "dev"
-        guard let home = try await runtime.fileSystem.account(named: user)?.home,
-              let resource = Bundle.main.url(forResource: "XcodeAccounts", withExtension: "deflate")
-        else { throw EngineFailure(message: "The account helper is missing.") }
-        let temporary = try await runtime.run("/usr/bin/getconf", arguments: ["DARWIN_USER_TEMP_DIR"], as: user)
-            .trimmingCharacters(in: .newlines)
-        let developer = try await runtime.run("/usr/bin/xcode-select", arguments: ["-p"], as: user)
-        let environment = [
-            "HOME": home, "USER": user, "LOGNAME": user, "TMPDIR": temporary, "LANG": "en_US.UTF-8",
-            "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "DEVELOPER_DIR": developer.trimmingCharacters(in: .newlines),
-        ]
-        let program = try (Data(contentsOf: resource) as NSData).decompressed(using: .zlib) as Data
-        let path = (temporary as NSString).appendingPathComponent("XcodeAccounts-\(UUID().uuidString)")
-        let url = try await runtime.fileSystem.hostURL(for: path, writable: true, followingLast: false)
-        try await runtime.fileSystem.writeFile(path, contents: program, permissions: 0o700)
-        defer { try? FileManager.default.removeItem(at: url) }
-        let output = try await runtime.run(path, arguments: [command, account] + arguments, as: user, environment: environment)
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .secondsSince1970
-        return try decoder.decode(Response.self, from: Data(output.utf8))
+        // Named in the log when a step fails, since the error alone often doesn't say which.
+        var stage = "finding the account"
+        do {
+            guard let home = try await runtime.fileSystem.account(named: user)?.home,
+                  let resource = Bundle.main.url(forResource: "XcodeAccounts", withExtension: "deflate")
+            else { throw EngineFailure(message: "The account helper is missing.") }
+            stage = "asking macOS for its folders"
+            let temporary = try await runtime.run("/usr/bin/getconf", arguments: ["DARWIN_USER_TEMP_DIR"], as: user)
+                .trimmingCharacters(in: .newlines)
+            let developer = try await runtime.run("/usr/bin/xcode-select", arguments: ["-p"], as: user)
+            let environment = [
+                "HOME": home, "USER": user, "LOGNAME": user, "TMPDIR": temporary, "LANG": "en_US.UTF-8",
+                "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "DEVELOPER_DIR": developer.trimmingCharacters(in: .newlines),
+            ]
+            stage = "copying the helper into macOS"
+            let program = try (Data(contentsOf: resource) as NSData).decompressed(using: .zlib) as Data
+            let path = (temporary as NSString).appendingPathComponent("XcodeAccounts-\(UUID().uuidString)")
+            let url = try await runtime.fileSystem.hostURL(for: path, writable: true, followingLast: false)
+            try await runtime.fileSystem.writeFile(path, contents: program, permissions: 0o700)
+            defer { try? FileManager.default.removeItem(at: url) }
+            stage = "running the helper"
+            let output = try await runtime.run(path, arguments: [command, account] + arguments, as: user, environment: environment)
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .secondsSince1970
+            return try decoder.decode(Response.self, from: Data(output.utf8))
+        } catch {
+            AppLog.write("Account helper '\(command)' failed while \(stage): \(AppLog.describe(error))")
+            throw error
+        }
     }
 }

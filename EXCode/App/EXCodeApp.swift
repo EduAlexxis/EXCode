@@ -17,6 +17,7 @@ struct EXCodeApp: App {
                 }
                 .task {
                     guard NSClassFromString("XCTestCase") == nil else { return }
+                    AppLifecycle.shared.start()
                     await MacEngine.shared.prepare()
                     await MacEngine.shared.startIfSetUp()
                     #if DEBUG

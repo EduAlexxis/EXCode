@@ -61,6 +61,10 @@ struct AboutSettingsView: View {
                 .padding(.vertical, 8)
 
                 SettingsPanel {
+                    NavigationLink { DiagnosticLogView() } label: {
+                        row(symbol: "stethoscope", title: "Diagnostic Log", trailing: "chevron.forward")
+                    }
+                    Divider()
                     Link(destination: URL(string: "https://buymeacoffee.com/edualexxis")!) {
                         row(symbol: "cup.and.saucer", title: "Buy Me a Coffee", trailing: "arrow.up.right")
                     }
