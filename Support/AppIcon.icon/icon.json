@@ -1,0 +1,59 @@
+{
+  "fill" : {
+    "linear-gradient" : [
+      "display-p3:0.03137,0.48627,0.98039,1.00000",
+      "srgb:0.00000,0.32549,0.89412,1.00000"
+    ]
+  },
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "fill" : {
+            "linear-gradient" : [
+              "display-p3:0.03529,0.16078,0.37647,1.00000",
+              "srgb:0.07059,0.24314,0.54510,1.00000"
+            ]
+          },
+          "image-name" : "Blueprint crowbar working.svg",
+          "name" : "Blueprint crowbar working"
+        },
+        {
+          "fill" : {
+            "solid" : "display-p3:0.46275,0.66275,0.87843,1.00000"
+          },
+          "glass" : false,
+          "image-name" : "Blueprint crowbar working.svg",
+          "name" : "Crowbar highlight",
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              -6,
+              -6
+            ]
+          }
+        },
+        {
+          "glass" : false,
+          "image-name" : "Blueprint grid.svg",
+          "name" : "Blueprint grid",
+          "opacity" : 0.15
+        }
+      ],
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.3
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "circles" : [
+      "watchOS"
+    ],
+    "squares" : "shared"
+  }
+}
