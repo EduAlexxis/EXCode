@@ -158,6 +158,10 @@ sh scripts/setup.sh      # finds your team and generates the project
 open EXCode.xcodeproj
 ```
 
+`EXCode.xcodeproj` is kept in the repository too, made from `project.yml`. If you can't run XcodeGen (for example
+when you build inside EXCode), write `Local.xcconfig` by hand with `DEVELOPMENT_TEAM = YOURTEAMID` and open
+`EXCode.xcodeproj` directly.
+
 Run it on a real device; the Simulator can't run macOS. Your app ID is made from your team (`com.TEAMID.EXCode`). To
 use a different one, add `APP_ID = com.yourname.EXCode` to `Local.xcconfig`.
 

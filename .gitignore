@@ -17,8 +17,8 @@ ThirdParty/SwiptermKit/libdarwin_runner.dylib
 # A private reference note, not part of the app.
 macos-container-shell.md
 
-# Made by XcodeGen from project.yml.
-*.xcodeproj/
+# EXCode.xcodeproj is made by XcodeGen from project.yml and kept in the repository, so it can be built without
+# XcodeGen (for example inside EXCode itself).
 
 # Your own team and app ID; see Signing.xcconfig.
 Local.xcconfig
