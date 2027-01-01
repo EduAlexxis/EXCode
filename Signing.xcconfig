@@ -1,0 +1,4 @@
+// Every identifier EXCode is signed with is made from these two. Yours go in Local.xcconfig, which isn't committed:
+// sh scripts/setup.sh writes it from your signing certificate.
+APP_ID = com.$(DEVELOPMENT_TEAM).EXCode
+#include? "Local.xcconfig"

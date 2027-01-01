@@ -1,0 +1,26 @@
+.DS_Store
+/build/
+DerivedData/
+.build/
+xcuserdata/
+EXCode.app
+*.ipa
+.env
+*.p12
+*.p8
+*.mobileprovision
+
+# Built by the scripts beside them; see README.md.
+ThirdParty/idevice/libidevice_ffi.a
+ThirdParty/SwiptermKit/libdarwin_runner.dylib
+
+# A private reference note, not part of the app.
+macos-container-shell.md
+
+# Made by XcodeGen from project.yml.
+*.xcodeproj/
+
+# Your own team and app ID; see Signing.xcconfig.
+Local.xcconfig
+# Written by the build from APP_ID.
+PreviewHost/Entry.swift

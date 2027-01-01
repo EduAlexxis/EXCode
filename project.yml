@@ -1,0 +1,217 @@
+name: EXCode
+options:
+  bundleIdPrefix: com.edualexxis
+  deploymentTarget:
+    iOS: "16.0"
+# The team and the app ID every identifier is made from.
+configFiles:
+  Debug: Signing.xcconfig
+  Release: Signing.xcconfig
+packages:
+  SwiftGitX:
+    url: https://github.com/ibrahimcetin/SwiftGitX.git
+    exactVersion: 0.4.0
+  libgit2:
+    url: https://github.com/ibrahimcetin/libgit2.git
+    exactVersion: 1.9.2
+  SRP:
+    url: https://github.com/XcodesOrg/swift-srp
+    revision: 543aa0122a0257b992f6c7d62d18a26e3dffb8fe
+  libghostty:
+    url: https://github.com/Lakr233/libghostty-spm
+    from: 2.2.2026112303
+  Perception:
+    url: https://github.com/pointfreeco/swift-perception
+    from: 2.0.12
+  SwiptermKit:
+    url: https://github.com/swipt-automation/SwiptermKit
+    exactVersion: 0.2.2026123102
+  swipterm-darwin-system:
+    url: https://github.com/swipt-automation/swipterm-darwin-system
+    exactVersion: 0.1.2026123101
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    CODE_SIGN_STYLE: Automatic
+targets:
+  EXCode:
+    type: application
+    platform: iOS
+    sources:
+      - EXCode
+      - Shared
+      # The app's icon, made in Icon Composer.
+      - path: Support/AppIcon.icon
+        type: file
+        buildPhase: resources
+    dependencies:
+      - package: SwiftGitX
+      # Observation for iOS 16.
+      - package: Perception
+        product: Perception
+      # The screen of the macOS terminal.
+      - package: libghostty
+        product: GhosttyTerminal
+      # What SwiftGitX is built on, used directly for committing, pulling and pushing.
+      - package: libgit2
+      - package: SwiptermKit
+        product: SwiptermDarwin
+      # The macOS base system, for where to find it.
+      - package: swipterm-darwin-system
+        product: SwiptermDarwinSystem
+      # For fetching the signing certificate from a Mac.
+      - package: SwiptermKit
+        product: SwiptermKit
+      # Signing in to Apple, to download Xcode.
+      - package: SRP
+      - target: DarwinWorker
+      - target: PreviewHost
+    postBuildScripts:
+      # Entry names in a property list don't take build settings, so the iCloud folder's is filled in here.
+      - name: Name the iCloud Folder
+        inputFiles: [$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)]
+        script: |
+          plist="$TARGET_BUILD_DIR/$INFOPLIST_PATH"
+          folders=:NSUbiquitousContainers
+          if /usr/libexec/PlistBuddy -c "Print $folders:iCloud.APP_ID" "$plist" > /dev/null 2>&1; then
+              /usr/libexec/PlistBuddy -c "Copy $folders:iCloud.APP_ID $folders:iCloud.$APP_ID" -c "Delete $folders:iCloud.APP_ID" "$plist"
+          fi
+        basedOnDependencyAnalysis: false
+      - name: Build XcodeAccounts
+        # A macOS program that runs inside the container. Kept compressed, as iOS won't install a bare one.
+        script: |
+          set -e
+          xcrun --sdk macosx clang -target arm64-apple-macos13.0 -Os -fobjc-arc -framework Foundation -framework Security -Wl,-sectcreate,__TEXT,__info_plist -Xlinker "$SRCROOT/XcodeAccounts/Info.plist" "$SRCROOT/XcodeAccounts/main.m" -o "$TARGET_TEMP_DIR/XcodeAccounts"
+          python3 -I -c 'import sys,zlib; c=zlib.compressobj(9, zlib.DEFLATED, -15); sys.stdout.buffer.write(c.compress(sys.stdin.buffer.read())+c.flush())' < "$TARGET_TEMP_DIR/XcodeAccounts" > "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/XcodeAccounts.deflate"
+        basedOnDependencyAnalysis: false
+      - name: Build CodeComplete
+        # The completion helper, which also runs inside macOS.
+        script: |
+          set -e
+          xcrun --sdk macosx clang -target arm64-apple-macos13.0 -Os -fobjc-arc -framework Foundation -Wl,-sectcreate,__TEXT,__info_plist -Xlinker "$SRCROOT/XcodeAccounts/Info.plist" "$SRCROOT/CodeComplete/main.m" -o "$TARGET_TEMP_DIR/CodeComplete"
+          python3 -I -c 'import sys,zlib; c=zlib.compressobj(9, zlib.DEFLATED, -15); sys.stdout.buffer.write(c.compress(sys.stdin.buffer.read())+c.flush())' < "$TARGET_TEMP_DIR/CodeComplete" > "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/CodeComplete.deflate"
+        basedOnDependencyAnalysis: false
+    entitlements:
+      path: Support/EXCode.entitlements
+      properties:
+        com.apple.developer.icloud-container-identifiers: [iCloud.$(APP_ID)]
+        com.apple.developer.icloud-services: [CloudDocuments]
+        com.apple.developer.ubiquity-container-identifiers: [iCloud.$(APP_ID)]
+        com.apple.security.application-groups: [group.$(APP_ID)]
+        com.apple.developer.kernel.extended-virtual-addressing: true
+        com.apple.developer.kernel.increased-memory-limit: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID)
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        # jkcoxson/idevice, to pair with and install on this device.
+        SWIFT_INCLUDE_PATHS: $(SRCROOT)/ThirdParty/idevice
+        "OTHER_LDFLAGS[sdk=iphoneos*]": "$(inherited) $(SRCROOT)/ThirdParty/idevice/libidevice_ffi.a"
+        CURRENT_PROJECT_VERSION: 2
+        MARKETING_VERSION: "1.0"
+        # Makes iOS know the extension point the preview runs under.
+        EX_ENABLE_EXTENSION_POINT_GENERATION: YES
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_FILE: Support/Info.plist
+        INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
+  DarwinWorker:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: DarwinWorker
+        excludes: [Info.plist]
+    dependencies:
+      - package: SwiptermKit
+        product: SwiptermDarwinWorker
+    postBuildScripts:
+      # From Swipterm: puts the patched runner into the extension.
+      - name: Embed Runner
+        inputFiles: [$(SRCROOT)/ThirdParty/SwiptermKit/libdarwin_runner.dylib]
+        outputFiles: [$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/libdarwin_runner.dylib]
+        script: |
+          set -e
+          embedded="$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/libdarwin_runner.dylib"
+          mkdir -p "$(dirname "$embedded")"
+          cp -f "$SRCROOT/ThirdParty/SwiptermKit/libdarwin_runner.dylib" "$embedded"
+          if [ -n "$EXPANDED_CODE_SIGN_IDENTITY" ]; then
+              codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" --generate-entitlement-der "$embedded"
+          fi
+    entitlements:
+      path: Support/DarwinWorker.entitlements
+      properties:
+        com.apple.security.application-groups: [group.$(APP_ID)]
+        com.apple.developer.kernel.extended-virtual-addressing: true
+        com.apple.developer.kernel.increased-memory-limit: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID).darwin-worker
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CURRENT_PROJECT_VERSION: 2
+        MARKETING_VERSION: "1.0"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: DarwinWorker/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: EXCode
+        APPLICATION_EXTENSION_API_ONLY: YES
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        LD_RUNPATH_SEARCH_PATHS: ""
+  # Runs the UI preview apart from the app.
+  PreviewHost:
+    type: extensionkit-extension
+    platform: iOS
+    # Previews need iOS 26; older versions ignore the extension.
+    deploymentTarget: "26.0"
+    sources:
+      - path: PreviewHost
+        excludes: [Entry.swift]
+      - Shared
+      # Written by the script below, so it isn't there when the project is first made.
+      - path: PreviewHost/Entry.swift
+        optional: true
+    preBuildScripts:
+      - name: Write the entry point
+        outputFiles: [$(SRCROOT)/PreviewHost/Entry.swift]
+        script: sh "$SRCROOT/scripts/write-preview-host.sh"
+        basedOnDependencyAnalysis: false
+    entitlements:
+      path: Support/PreviewHost.entitlements
+      properties:
+        com.apple.security.application-groups: [group.$(APP_ID)]
+    info:
+      path: Support/PreviewHost-Info.plist
+      properties:
+        CFBundleDisplayName: EXCode Preview
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        EXAppExtensionAttributes:
+          EXExtensionPointIdentifier: $(APP_ID).excode-preview
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID).preview
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CURRENT_PROJECT_VERSION: 2
+        MARKETING_VERSION: "1.0"
+  EXCodeTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [EXCodeTests]
+    dependencies:
+      - target: EXCode
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID)Tests
+        GENERATE_INFOPLIST_FILE: YES
+        # The app's module imports it, so loading that module needs it too.
+        SWIFT_INCLUDE_PATHS: $(SRCROOT)/ThirdParty/idevice
+schemes:
+  EXCode:
+    build:
+      targets:
+        EXCode: all
+    test:
+      targets: [EXCodeTests]
