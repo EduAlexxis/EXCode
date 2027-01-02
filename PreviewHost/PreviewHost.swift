@@ -18,9 +18,23 @@ import UIKit
 private final class Shown {
     static let shared = Shown()
     var controller: UIViewController?
+    var style = UIUserInterfaceStyle.unspecified
 }
 
 private final class Loader: NSObject, PreviewChannel {
+    func picture(reply: @escaping @Sendable (Data?) -> Void) {
+        Task { @MainActor in
+            guard let view = Shown.shared.controller?.viewIfLoaded, view.bounds.width > 0 else { return reply(nil) }
+            reply(UIGraphicsImageRenderer(bounds: view.bounds).pngData { _ in
+                view.drawHierarchy(in: view.bounds, afterScreenUpdates: true)
+            })
+        }
+    }
+
+    func appear(dark: Bool) {
+        Task { @MainActor in Shown.shared.style = dark ? .dark : .light }
+    }
+
     func show(library path: String, reply: @escaping @Sendable (String?) -> Void) {
         Task { @MainActor in
             guard let handle = dlopen(path, RTLD_NOW | RTLD_LOCAL), let symbol = dlsym(handle, "excodePreview") else {
@@ -36,14 +50,29 @@ private final class Loader: NSObject, PreviewChannel {
 private struct Screen: View {
     var body: some View {
         if let controller = Shown.shared.controller {
-            Hosted(controller: controller).id(ObjectIdentifier(controller)).ignoresSafeArea()
+            Hosted(controller: controller, style: Shown.shared.style).id(ObjectIdentifier(controller)).ignoresSafeArea()
         }
     }
 
     private struct Hosted: UIViewControllerRepresentable {
         let controller: UIViewController
+        let style: UIUserInterfaceStyle
 
-        func makeUIViewController(context: Context) -> UIViewController { controller }
-        func updateUIViewController(_ controller: UIViewController, context: Context) {}
+        func makeUIViewController(context: Context) -> UIViewController {
+            apply(to: controller)
+            return controller
+        }
+
+        func updateUIViewController(_ controller: UIViewController, context: Context) {
+            apply(to: controller)
+        }
+
+        /// On the window: set on the view's controller alone, it gives way to what the window says.
+        private func apply(to controller: UIViewController) {
+            let style = style
+            controller.overrideUserInterfaceStyle = style
+            // There is no window yet when the view is first made.
+            Task { @MainActor in controller.view.window?.overrideUserInterfaceStyle = style }
+        }
     }
 }

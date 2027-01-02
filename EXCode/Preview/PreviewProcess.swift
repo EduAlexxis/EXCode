@@ -22,6 +22,9 @@ final class PreviewProcess: NSObject, EXHostViewControllerDelegate {
     private var library: String
     private var connection: NSXPCConnection?
     private var shown: ((String?) -> Void)?
+    var isDark: Bool? {
+        didSet { sendAppearance() }
+    }
 
     /// Nil when the extension can't be found, and the preview then has to run inside EXCode.
     static func start(library: String, shown: @escaping (String?) -> Void, ended: @escaping () -> Void) async -> PreviewProcess? {
@@ -53,6 +56,7 @@ final class PreviewProcess: NSObject, EXHostViewControllerDelegate {
             connection.remoteObjectInterface = NSXPCInterface(with: PreviewChannel.self)
             connection.resume()
             self.connection = connection
+            sendAppearance()
             send()
         } catch {
             shown?(error.localizedDescription)
@@ -63,6 +67,21 @@ final class PreviewProcess: NSObject, EXHostViewControllerDelegate {
         connection?.invalidate()
         connection = nil
         ended()
+    }
+
+    func picture() async -> Data? {
+        guard let connection else { return nil }
+        return await withCheckedContinuation { continuation in
+            // Only one of the two is called.
+            let channel = connection.remoteObjectProxyWithErrorHandler { _ in continuation.resume(returning: nil) } as? PreviewChannel
+            guard let channel else { return continuation.resume(returning: nil) }
+            channel.picture { continuation.resume(returning: $0) }
+        }
+    }
+
+    private func sendAppearance() {
+        guard let connection, let isDark else { return }
+        (connection.remoteObjectProxy as? PreviewChannel)?.appear(dark: isDark)
     }
 
     private func send() {

@@ -9,6 +9,21 @@ struct PreviewPane: View {
     @State private var pending: Task<Void, Never>?
     /// Off to begin with: a button in the view runs for real, inside EXCode.
     @State private var takesTouches = false
+    @AppStorage("editor.previewInPhone") private var showsPhone = false
+    /// "light" or "dark" once picked here. Until then the preview looks as EXCode does.
+    @AppStorage("editor.previewAppearance") private var appearance = ""
+    @Environment(\.colorScheme) private var systemScheme
+
+    @State private var shared: Picture?
+
+    private struct Picture: Identifiable {
+        let id = UUID()
+        let file: URL
+    }
+
+    private var scheme: ColorScheme {
+        appearance.isEmpty ? systemScheme : appearance == "dark" ? .dark : .light
+    }
 
     var body: some View {
         WithPerceptionTracking {
@@ -17,6 +32,23 @@ struct PreviewPane: View {
                     Text("Preview").font(.subheadline.weight(.semibold))
                     if preview.isBuilding { ProgressView().controlSize(.small) }
                     Spacer()
+                    Button { showsPhone.toggle() } label: {
+                        Image(systemName: "iphone")
+                            .foregroundStyle(showsPhone ? Color.accentColor : .primary)
+                            .frame(width: 44, height: 40).contentShape(.rect)
+                    }
+                    .accessibilityLabel(showsPhone ? "Hide the iPhone Frame" : "Show in an iPhone Frame")
+                    Button { appearance = scheme == .dark ? "light" : "dark" } label: {
+                        Image(systemName: scheme == .dark ? "moon" : "sun.max")
+                            .frame(width: 44, height: 40).contentShape(.rect)
+                    }
+                    .accessibilityLabel(scheme == .dark ? "Show in Light Mode" : "Show in Dark Mode")
+                    Button { Task { await share() } } label: {
+                        Image(systemName: "square.and.arrow.up").frame(width: 44, height: 40).contentShape(.rect)
+                    }
+                    .disabled(preview.controller == nil)
+                    .accessibilityLabel("Share a Picture of the Preview")
+                    .popover(item: $shared) { ShareSheet(file: $0.file) }
                     Button { takesTouches.toggle() } label: {
                         Image(systemName: takesTouches ? "hand.tap.fill" : "hand.tap")
                             .foregroundStyle(takesTouches ? Color.accentColor : .primary)
@@ -33,8 +65,9 @@ struct PreviewPane: View {
                 .frame(height: 40)
                 Divider()
                 if let controller = preview.controller {
-                    Hosted(controller: controller).id(ObjectIdentifier(controller))
-                        .allowsHitTesting(takesTouches)
+                    PhoneMockup(controller: controller, isFramed: showsPhone, scheme: scheme)
+                        .id(ObjectIdentifier(controller))
+                    .allowsHitTesting(takesTouches)
                 } else {
                     UnavailableView {
                         Label(preview.isBuilding ? "Building Preview…" : "No Preview", systemImage: "eye")
@@ -66,16 +99,29 @@ struct PreviewPane: View {
         }
     }
 
+    /// Saves the picture as a file, so that it has a name wherever it is sent, and offers it.
+    private func share() async {
+        guard var picture = await preview.picture() else { return }
+        if showsPhone { picture = PhoneMockup.picture(framing: picture) }
+        let name = model.active?.url.deletingPathExtension().lastPathComponent ?? "Preview"
+        let file = URL.temporaryDirectory.appending(path: "\(name).png")
+        guard (try? picture.pngData()?.write(to: file)) != nil else { return }
+        shared = Picture(file: file)
+    }
+
+    private struct ShareSheet: UIViewControllerRepresentable {
+        let file: URL
+
+        func makeUIViewController(context: Context) -> UIActivityViewController {
+            UIActivityViewController(activityItems: [file], applicationActivities: nil)
+        }
+
+        func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+    }
+
     private func refresh(byHand: Bool = false) {
         // The build reads the files.
         model.saveAll()
         preview.refresh(folder: folder, file: model.active?.url, byHand: byHand)
-    }
-
-    private struct Hosted: UIViewControllerRepresentable {
-        let controller: UIViewController
-
-        func makeUIViewController(context: Context) -> UIViewController { controller }
-        func updateUIViewController(_ controller: UIViewController, context: Context) {}
     }
 }

@@ -264,6 +264,22 @@ final class LivePreview {
         }
     }
 
+    /// Tells a view that runs apart whether to look light or dark.
+    func appear(dark: Bool) {
+        if #available(iOS 26, *) { (apart as? PreviewProcess)?.isDark = dark }
+    }
+
+    /// The view as it looks now.
+    func picture() async -> UIImage? {
+        if #available(iOS 26, *), let process = apart as? PreviewProcess {
+            return await process.picture().flatMap { UIImage(data: $0, scale: UIScreen.main.scale) }
+        }
+        guard let view = controller?.viewIfLoaded, view.bounds.width > 0 else { return nil }
+        return UIGraphicsImageRenderer(bounds: view.bounds).image { _ in
+            view.drawHierarchy(in: view.bounds, afterScreenUpdates: true)
+        }
+    }
+
     /// Inside EXCode itself, for when the extension can't run.
     private func load(_ library: URL, named module: String) throws {
         guard let handle = dlopen(library.path, RTLD_NOW | RTLD_LOCAL), let symbol = dlsym(handle, "excodePreview") else {
