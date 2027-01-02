@@ -121,6 +121,28 @@ struct FirstSplashView: View {
 }
 
 /// The first window: the launcher, with the splash and then, the first time, the welcome over it.
+/// Covers the app while the disk of an earlier version is converted, as nothing in macOS can be used until then.
+private struct DiskConversionView: View {
+    let progress: Double
+
+    var body: some View {
+        WithPerceptionTracking {
+            VStack(spacing: 16) {
+                Text("Repairing the macOS Disk").font(.title2.bold())
+                ProgressView(value: progress).frame(maxWidth: 360)
+                Text("This happens once and keeps your files and Xcode. It can take a while, so keep EXCode open.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 360)
+            }
+            .padding(32)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(.systemBackground).ignoresSafeArea())
+        }
+    }
+}
+
 struct RootView: View {
     static let welcomed = "welcomed"
 
@@ -144,6 +166,9 @@ struct RootView: View {
                     OnboardingView(isRevealed: !showsSplash) { isWelcomed = true }
                         .transition(.opacity)
                         .zIndex(1)
+                }
+                if !showsSplash, let progress = MacEngine.shared.conversion {
+                    DiskConversionView(progress: progress).zIndex(1.5)
                 }
                 if showsSplash {
                     Group {

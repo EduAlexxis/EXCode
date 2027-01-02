@@ -12,7 +12,8 @@ extension DevicePairing {
     @MainActor
     static func pair(showPIN: (String) async throws -> Void) async throws {
         let center = UNUserNotificationCenter.current()
-        _ = try? await center.requestAuthorization(options: [.alert, .sound])
+        let mayNotify = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
+        AppLog.write("Pairing: started, notifications \(mayNotify ? "allowed" : "not allowed")")
         let pairing = DevicePairing()
         let (pins, continuation) = AsyncStream.makeStream(of: String.self)
         // Keeps the app running while the user is in Settings.
@@ -31,13 +32,20 @@ extension DevicePairing {
                 }
             }()
             for await pin in pins {
+                AppLog.write("Pairing: got a PIN")
                 let content = UNMutableNotificationContent()
                 content.title = "Pairing PIN"
                 content.body = pin
                 try? await center.add(UNNotificationRequest(identifier: "device-pairing", content: content, trigger: nil))
                 try await showPIN(pin)
             }
-            try await result
+            do {
+                try await result
+                AppLog.write("Pairing: done")
+            } catch {
+                AppLog.write("Pairing ended: \(error is CancellationError ? "cancelled" : AppLog.describe(error))")
+                throw error
+            }
         } onCancel: {
             pairing.cancel()
         }

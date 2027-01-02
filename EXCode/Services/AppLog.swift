@@ -101,8 +101,15 @@ final class AppLifecycle {
         """)
     }
 
+    /// Converting the disk takes minutes, and shouldn't stop because the screen locked or another app came up.
+    func conversionChanged() {
+        let isConverting = MacEngine.shared.conversion != nil
+        UIApplication.shared.isIdleTimerDisabled = isConverting
+            || Preferences.isOn(EditorPreferences.keepsAwake, otherwise: false)
+    }
+
     private func entered() {
-        let isRunning = MacEngine.shared.state != .stopped
+        let isRunning = MacEngine.shared.state != .stopped || MacEngine.shared.conversion != nil
         UserDefaults.standard.set("in the background", forKey: Self.sessionKey)
         AppLog.write("Went to the background, macOS \(isRunning ? "on" : "off"), \(AppLog.memory)")
         // A short while on every version of iOS; for as long as macOS is on where iOS allows it.

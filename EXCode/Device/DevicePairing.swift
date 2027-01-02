@@ -69,6 +69,7 @@ nonisolated final class DevicePairing: @unchecked Sendable {
         let announcement = Announcement(name: name, port: Int32(UInt16(bigEndian: address.sin_port)), record: record)
         announcement.publish()
         defer { announcement.stop() }
+        AppLog.write("Pairing: waiting for Settings to connect")
 
         var accepted: Int32 = -1
         while accepted < 0 {
@@ -78,6 +79,7 @@ nonisolated final class DevicePairing: @unchecked Sendable {
                 accepted = accept(listener, nil, nil)
             }
         }
+        AppLog.write("Pairing: Settings connected")
         lock.withLock {
             client = accepted
             if isCancelled {
@@ -120,7 +122,7 @@ private nonisolated final class PINCallback: Sendable {
 }
 
 /// The Bonjour service under which Settings lists EXCode. NetService needs the run loop of the main thread.
-private nonisolated final class Announcement: @unchecked Sendable {
+private nonisolated final class Announcement: NSObject, NetServiceDelegate, @unchecked Sendable {
     private let name: String
     private let port: Int32
     private let record: [String: Data]
@@ -132,9 +134,18 @@ private nonisolated final class Announcement: @unchecked Sendable {
         self.record = record
     }
 
+    func netServiceDidPublish(_ sender: NetService) {
+        AppLog.write("Pairing: announced as \(sender.name)")
+    }
+
+    func netService(_ sender: NetService, didNotPublish errorDict: [String: NSNumber]) {
+        AppLog.write("Pairing: could not announce \(errorDict)")
+    }
+
     func publish() {
         DispatchQueue.main.async { [self] in
             let service = NetService(domain: "", type: "_remotepairing-pairable-host._tcp.", name: name, port: port)
+            service.delegate = self
             service.setTXTRecord(NetService.data(fromTXTRecord: record))
             service.publish()
             self.service = service
