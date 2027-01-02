@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import UIKit
 import os
@@ -109,8 +110,13 @@ final class AppLifecycle {
             MainActor.assumeIsolated { self?.endGrace() }
         }
         if isRunning {
-            let holds = assertion.setActive(true)
-            AppLog.write(holds ? "Staying awake in the background" : "iOS doesn’t let EXCode stay awake here")
+            if assertion.setActive(true) {
+                AppLog.write("Staying awake in the background")
+            } else {
+                AppLog.write(SilentAudio.shared.start()
+                    ? "Staying awake in the background with silent audio"
+                    : "iOS doesn’t let EXCode stay awake here")
+            }
         }
     }
 
@@ -118,6 +124,7 @@ final class AppLifecycle {
         UserDefaults.standard.set("in front", forKey: Self.sessionKey)
         AppLog.write("Back in front, \(AppLog.memory)")
         assertion.setActive(false)
+        SilentAudio.shared.stop()
         endGrace()
     }
 
@@ -125,5 +132,68 @@ final class AppLifecycle {
         guard grace != .invalid else { return }
         UIApplication.shared.endBackgroundTask(grace)
         grace = .invalid
+    }
+}
+
+/// Before iOS 27, playing sound is what keeps an app running behind others. This plays silence, mixed with whatever
+/// else is playing, so music and calls carry on.
+@MainActor
+final class SilentAudio {
+    static let shared = SilentAudio()
+
+    private var player: AVAudioPlayer?
+
+    var isPlaying: Bool { player != nil }
+
+    private init() {
+        // A call or an alarm stops the playing; it is taken up again afterwards.
+        NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
+        ) { note in
+            let type = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            guard type == AVAudioSession.InterruptionType.ended.rawValue else { return }
+            MainActor.assumeIsolated { _ = SilentAudio.shared.player?.play() }
+        }
+    }
+
+    func start() -> Bool {
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback, options: .mixWithOthers)
+            try AVAudioSession.sharedInstance().setActive(true)
+            let player = try AVAudioPlayer(data: Self.silence)
+            player.numberOfLoops = -1
+            guard player.play() else { return false }
+            self.player = player
+            return true
+        } catch {
+            AppLog.write("Silent audio failed: \(AppLog.describe(error))")
+            return false
+        }
+    }
+
+    func stop() {
+        guard let player else { return }
+        player.stop()
+        self.player = nil
+        // The log window uses the same audio session and ends it itself.
+        if !AppLogWindow.shared.isOpen {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
+    }
+
+    /// One second of nothing, as a WAV file: 8000 samples a second, 16 bits, one channel.
+    private static var silence: Data {
+        var data = Data()
+        func add(_ text: String) { data.append(contentsOf: text.utf8) }
+        func add<Value: FixedWidthInteger>(_ value: Value) {
+            withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) }
+        }
+        let bytes: UInt32 = 16_000
+        add("RIFF"); add(36 + bytes); add("WAVE")
+        add("fmt "); add(UInt32(16)); add(UInt16(1)); add(UInt16(1))
+        add(UInt32(8000)); add(UInt32(16_000)); add(UInt16(2)); add(UInt16(16))
+        add("data"); add(bytes)
+        data.append(Data(count: Int(bytes)))
+        return data
     }
 }

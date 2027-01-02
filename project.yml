@@ -109,7 +109,7 @@ targets:
         # jkcoxson/idevice, to pair with and install on this device.
         SWIFT_INCLUDE_PATHS: $(SRCROOT)/ThirdParty/idevice
         "OTHER_LDFLAGS[sdk=iphoneos*]": "$(inherited) $(SRCROOT)/ThirdParty/idevice/libidevice_ffi.a"
-        CURRENT_PROJECT_VERSION: 5
+        CURRENT_PROJECT_VERSION: 6
         MARKETING_VERSION: "1.0.3"
         # Makes iOS know the extension point the preview runs under.
         EX_ENABLE_EXTENSION_POINT_GENERATION: YES
@@ -152,7 +152,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID).darwin-worker
         TARGETED_DEVICE_FAMILY: "1,2"
-        CURRENT_PROJECT_VERSION: 5
+        CURRENT_PROJECT_VERSION: 6
         MARKETING_VERSION: "1.0.3"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: DarwinWorker/Info.plist
@@ -194,7 +194,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID).preview
         TARGETED_DEVICE_FAMILY: "1,2"
-        CURRENT_PROJECT_VERSION: 5
+        CURRENT_PROJECT_VERSION: 6
         MARKETING_VERSION: "1.0.3"
   EXCodeTests:
     type: bundle.unit-test

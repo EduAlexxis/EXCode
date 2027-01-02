@@ -165,7 +165,7 @@ struct GitHubRepositoriesView: View {
                         ProgressView()
                     }
                 } else {
-                    List(shown) { row($0) }
+                    List(shown) { repository in WithPerceptionTracking { row(repository) } }
                         .listStyle(.plain)
                         .refreshable { await github.loadRepositories() }
                         .overlay {

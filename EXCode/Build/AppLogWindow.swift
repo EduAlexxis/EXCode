@@ -64,6 +64,8 @@ final class AppLogWindow: NSObject {
         return true
     }
 
+    var isOpen: Bool { controller != nil }
+
     func show(_ line: String) {
         guard controller != nil else { return }
         lines.append(line)
@@ -84,7 +86,10 @@ final class AppLogWindow: NSObject {
         layer.removeFromSuperlayer()
         host?.removeFromSuperview()
         host = nil
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        // Not while silent audio is what keeps EXCode running.
+        if !SilentAudio.shared.isPlaying {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
     }
 
     /// The Console has the whole log, so the window goes once EXCode is in front again.
