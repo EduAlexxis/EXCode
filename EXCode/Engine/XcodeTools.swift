@@ -88,7 +88,18 @@ nonisolated enum XcodeTools {
                 try await runtime.fileSystem.writeFile(profile, contents: Data((text + "\n" + line + "\n").utf8))
             }
         }
-        _ = try await runtime.run("/bin/mv", arguments: [staging, homebrew], as: "root")
+        // The folder can be there already without Homebrew in it. Moving onto it would put the new one inside it, and
+        // fail from then on, so the files are copied over what is there.
+        _ = try await runtime.run("/bin/sh", arguments: ["-ec", """
+            if [ -d "$2" ]; then
+                rm -rf "$2/${1##*/}"
+                cp -Rpf "$1/." "$2"
+                /usr/sbin/chown -R "$3" "$2"
+                rm -rf "$1"
+            else
+                mv "$1" "$2"
+            fi
+            """, "sh", staging, homebrew, user], as: "root")
     }
 
     /// Keeps Homebrew from updating itself, and has it use the packages of the newer macOS when this one is older than
