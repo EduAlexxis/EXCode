@@ -17,6 +17,14 @@ nonisolated final class DevicePairing: @unchecked Sendable {
         ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
     }
 
+    /// The name to pair under, a new one each time. The device's ID for the computer is made from its name while its
+    /// keys are new on every try, so one it remembers from an earlier try under the same name is never asked for a PIN.
+    static func nextName(_ defaults: UserDefaults = .standard) -> String {
+        let tries = defaults.integer(forKey: "pairing.tries") + 1
+        defaults.set(tries, forKey: "pairing.tries")
+        return tries == 1 ? "EXCode" : "EXCode \(tries)"
+    }
+
     func cancel() {
         lock.withLock {
             isCancelled = true
@@ -27,7 +35,7 @@ nonisolated final class DevicePairing: @unchecked Sendable {
     }
 
     /// Blocks until the device paired or `cancel` was called. `showPIN` is called with what to type in Settings.
-    func run(showPIN: @escaping @Sendable (String) -> Void) throws {
+    func run(named hostName: String, showPIN: @escaping @Sendable (String) -> Void) throws {
         let listener = socket(AF_INET, SOCK_STREAM, 0)
         guard listener >= 0 else { throw POSIXError(.ENOTSOCK) }
         defer { close(listener) }
@@ -48,11 +56,11 @@ nonisolated final class DevicePairing: @unchecked Sendable {
         var txtLength: UInt = 0
         var key = [UInt8](repeating: 0, count: 16)
         try DeviceSupport.check(
-            pairable_host_prepare("EXCode", "Mac17,7", false, &host, &serviceID, &txt, &txtLength, &key),
+            pairable_host_prepare(hostName, "Mac17,7", false, &host, &serviceID, &txt, &txtLength, &key),
             "prepare pairing"
         )
         defer { pairable_host_free(host) }
-        let name = serviceID.map { String(cString: $0) } ?? "EXCode"
+        let name = serviceID.map { String(cString: $0) } ?? hostName
         if let serviceID {
             idevice_string_free(serviceID)
         }

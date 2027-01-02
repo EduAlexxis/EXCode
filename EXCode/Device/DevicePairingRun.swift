@@ -10,10 +10,10 @@ extension DevicePairing {
     /// Pairs while the app stays running in the background, and tells the PIN to `showPIN` and a notification,
     /// because the user is in Settings when it arrives.
     @MainActor
-    static func pair(showPIN: (String) async throws -> Void) async throws {
+    static func pair(named name: String, showPIN: (String) async throws -> Void) async throws {
         let center = UNUserNotificationCenter.current()
         let mayNotify = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
-        AppLog.write("Pairing: started, notifications \(mayNotify ? "allowed" : "not allowed")")
+        AppLog.write("Pairing: started as \(name), notifications \(mayNotify ? "allowed" : "not allowed")")
         let pairing = DevicePairing()
         let (pins, continuation) = AsyncStream.makeStream(of: String.self)
         // Keeps the app running while the user is in Settings.
@@ -28,7 +28,7 @@ extension DevicePairing {
             async let result: Void = {
                 defer { continuation.finish() }
                 try await DeviceSupport.perform {
-                    try pairing.run { continuation.yield($0) }
+                    try pairing.run(named: name) { continuation.yield($0) }
                 }
             }()
             for await pin in pins {

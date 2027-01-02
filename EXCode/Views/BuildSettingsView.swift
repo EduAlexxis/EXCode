@@ -318,6 +318,7 @@ struct PairingDialog: View {
     @Environment(\.closeDialog) private var close
     @Environment(\.openURL) private var openURL
     @State private var pairing: Task<Void, Never>?
+    @State private var hostName = "EXCode"
     @State private var pin: String?
     @State private var isPaired = false
     @State private var failure: String?
@@ -372,7 +373,7 @@ struct PairingDialog: View {
         VStack(alignment: .leading, spacing: 16) {
             step(1, "Open Settings on this device.")
             step(2, "Go to Privacy & Security › Developer Mode.")
-            step(3, "Tap Pair with EXCode and enter the PIN.")
+            step(3, "Tap Pair with \(hostName) and enter the PIN.")
             HStack(spacing: 12) {
                 if let pin {
                     Text(pin)
@@ -436,9 +437,10 @@ struct PairingDialog: View {
     private func pair() {
         pin = nil
         failure = nil
+        hostName = DevicePairing.nextName()
         pairing = Task {
             do {
-                try await DevicePairing.pair { pin = $0 }
+                try await DevicePairing.pair(named: hostName) { pin = $0 }
                 isPaired = true
             } catch {
                 if !Task.isCancelled, !(error is CancellationError) { failure = error.localizedDescription }
